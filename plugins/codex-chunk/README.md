@@ -57,7 +57,12 @@ full command surface, chunking rules, and aggregation format.
 ## Dependencies
 
 - **`codex` CLI** — install via `/plugin install codex@openai-codex`.
-  `/codex-chunk` shells out to `codex exec --sandbox read-only ...`.
+  `/codex-chunk` shells out to
+  `codex exec -m gpt-6-astra --sandbox read-only ...`. The review model is
+  pinned to **GPT-6-Astra** so the lane does not drift with the `model` set in
+  `~/.codex/config.toml`; reasoning effort is still taken from that config. If
+  the installed CLI does not offer the model, the skill re-runs unpinned on the
+  config default and flags the substitution in its report.
 
 ## Install
 

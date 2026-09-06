@@ -254,12 +254,16 @@ at all.
 **Single Call Mode** (content below threshold):
 
 ```bash
-codex exec --sandbox read-only --skip-git-repo-check - 2>/dev/null <<'CHUNK_EOF'
+codex exec -m gpt-6-astra --sandbox read-only --skip-git-repo-check - 2>"$CODEX_ERR" <<'CHUNK_EOF'
 {preamble}
 
 {full content}
 CHUNK_EOF
 ```
+
+`CODEX_ERR` is a scratch file for this call's stderr (e.g.
+`CODEX_ERR=$(mktemp)`). Stderr must be kept OUT of the review output but must
+still be readable — the model-unavailability check below reads it.
 
 **Chunked Mode:**
 
@@ -270,7 +274,7 @@ For each chunk (M of T):
 1. Report progress to the user: `Reviewing chunk M of T...`
 2. Run:
    ```bash
-   codex exec --sandbox read-only --skip-git-repo-check - 2>/dev/null <<'CHUNK_EOF'
+   codex exec -m gpt-6-astra --sandbox read-only --skip-git-repo-check - 2>"$CODEX_ERR" <<'CHUNK_EOF'
    {preamble with chunk M of T}
 
    {chunk content}
@@ -280,14 +284,37 @@ For each chunk (M of T):
 3. Capture the output.
 
 **Important flags — always use:**
+- `-m gpt-6-astra` — pin the review model (see "Review model" below)
 - `--sandbox read-only` — review only, no writes
 - `--skip-git-repo-check` — avoid git repo validation overhead
-- `2>/dev/null` — suppress stderr thinking tokens
+- `2>"$CODEX_ERR"` — divert stderr (thinking tokens, warnings, transport
+  errors) to a scratch file: out of the review output, but still readable.
+  Never `2>/dev/null` — that discards the model-unavailability diagnostic
+  the fallback below depends on.
 - `-` (stdin) — read prompt from heredoc to avoid shell escaping issues
 
 **Never use:**
-- `-m` flag — model is controlled by the user's `~/.codex/config.toml`
 - `--full-auto` — this is a read-only review
+
+**Review model**
+
+Every call in this skill — review chunks and `dispute` calls alike — is pinned to
+**GPT-6-Astra** (`-m gpt-6-astra`) rather than inheriting whatever `model` the
+user's `~/.codex/config.toml` happens to carry, so the Codex lane's review
+strength does not drift with unrelated config edits. Reasoning effort stays
+config-controlled (`model_reasoning_effort`) — do not pin it.
+
+If the account or installed `codex` CLI does not offer that model, the call
+fails **before any review happens**: empty stdout, non-zero exit, and the only
+diagnostic on stderr — e.g. `The 'X' model is not supported when using Codex
+with a ChatGPT account.` or `Model metadata for \`X\` not found`. That is a
+configuration failure, NOT a chunk failure: the "Model unavailable" row of the
+error-handling table below is matched FIRST, before the timeout / empty-output /
+non-zero-exit rows, so such a call never enters retry, transcript recovery, or
+adaptive re-chunking. Re-run that same chunk unpinned, drop `-m` for the rest of
+the run so the user's config default applies, and **flag the substitution
+prominently in the aggregated report** — never fall back to a different review
+model silently.
 
 **Error handling — adaptive re-chunking:**
 
@@ -295,11 +322,17 @@ For each chunk execution:
 
 | Situation | Action |
 |-----------|--------|
+| **Model unavailable** — non-zero exit with empty stdout AND `$CODEX_ERR` carrying a matching *diagnostic line*: `grep -E '^(ERROR:.*(model is not supported\|model_not_found\|unknown model\|invalid_request_error.*model)\|warning: Model metadata for)'`. Every alternative must be model-specific (a bare `invalid_request_error` would unpin the run on any unrelated 400), and anchor on the line prefix: `codex` echoes the whole prompt to stderr, so an unanchored substring search false-matches any chunk whose own content quotes those phrases. | The pinned `-m` model is not available to this account/CLI; nothing was reviewed. Re-run the SAME chunk with `-m` dropped, drop `-m` for every remaining chunk, and record the substitution for the Step 7 report. NOT a chunk failure — do not retry lean, do not attempt transcript recovery, do not re-chunk. If the unpinned re-run also fails, classify it by the rows below. |
 | **Timeout** (5min exceeded) | Retry the SAME chunk once with the **ultra-lean preamble** (Step 5) — timeouts are usually caused by preamble-induced repo exploration, not content size. If the lean retry also times out, attempt adaptive re-chunking (see below). If sub-chunks also fail, mark as FAILED:TIMEOUT |
 | **Swallowed by a Codex Stop hook** (no `Verdict:` line + a logging/issue-file note) | Attempt transcript recovery (below). **If recovery succeeds**, do NOT retry, do NOT re-chunk, do NOT count as FAILED — the model already did the work and retrying burns a full call to reproduce the same swallow. **If recovery does not return a verdict-bearing message for this chunk's own session, the swallow diagnosis is unconfirmed** — the chunk is unreviewed. Attempt adaptive re-chunking (below); if that also yields no verdict, mark as FAILED:NO_VERDICT. Never let an unrecovered no-verdict output fall into the Success row. |
 | **Empty output** | First apply the transcript-recovery check below — a swallowed response can also present as near-empty stdout. Only if recovery finds no verdict-bearing message, attempt adaptive re-chunking (see below). If sub-chunks also fail, mark as FAILED:EMPTY |
 | **Non-zero exit** | Record error, mark as FAILED:ERROR, continue |
 | **Success** (non-empty output containing a `Verdict:` line) | Store output, continue |
+
+Match the rows **top-down**: the model-unavailability row is checked first, since
+its symptom (non-zero exit, empty stdout) otherwise reads as an ordinary
+`FAILED:ERROR`/`FAILED:EMPTY` and would burn a recovery + re-chunk cycle on a
+call that never reached the model.
 
 A zero-exit, non-empty output with **no `Verdict:` line** is NOT a success — it is the
 swallowed-response candidate above. Match the rows in order and only classify a chunk as
@@ -423,7 +456,7 @@ from a session you could not match.
 today. *If* it ever grows one, read-only advisory calls should be invoked as:
 
 ```bash
-PLANNER_OOS_GUARD=off codex exec --sandbox read-only --skip-git-repo-check - <<'EOF'
+PLANNER_OOS_GUARD=off codex exec -m gpt-6-astra --sandbox read-only --skip-git-repo-check - <<'EOF'
 ...
 EOF
 ```
@@ -444,6 +477,7 @@ After all chunks complete, build and output the final report:
 - **Coverage:** {full | DELTA-ONLY since <baseline round id / diff hash> — unchanged files carry the prior clean verdict: <one-line prior-verdict summary>}
 - **Chunks:** {completed}/{total} successful
 - **Recovered chunks:** {N of M chunks whose response was swallowed by a Codex Stop hook and recovered from transcript, or "None"}
+- **Review model:** {`gpt-6-astra` (pinned) | **SUBSTITUTED** — `gpt-6-astra` unavailable, ran on the `~/.codex/config.toml` default}
 - **Base branch:** {base} (for diff type)
 
 ## Blocking findings

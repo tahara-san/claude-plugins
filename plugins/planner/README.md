@@ -79,7 +79,9 @@ Required at runtime (not bundled):
 - **`/codex-chunk`** — install separately:
   `/plugin install codex-chunk@tahara-claude-plugins`
 - **`codex` CLI** — required transitively by `/codex-chunk`. Install via the
-  `codex@openai-codex` plugin.
+  `codex@openai-codex` plugin. The Codex review lane runs on **GPT-6-Astra**
+  (`/codex-chunk` pins `-m gpt-6-astra`; it re-runs on the `~/.codex/config.toml`
+  default and flags the substitution if that model is unavailable).
 - **Claude Code Fable (high reasoning) Review** — no install needed: the
   second review lane uses Claude Code's built-in Agent tool (background
   subagent, `model: "fable"`, prompted for high-reasoning thoroughness;
