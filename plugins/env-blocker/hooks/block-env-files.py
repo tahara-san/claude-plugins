@@ -64,7 +64,7 @@ REASON_SUFFIX = (
 def check_path(path: str) -> int | None:
     if not path:
         return None
-    base = path.rsplit("/", 1)[-1]
+    base = re.split(r"[\\/]", path)[-1]
     if is_blocked_basename(base):
         return deny(f"Blocked env-file access: {path}.{REASON_SUFFIX}")
     return None
@@ -73,7 +73,7 @@ def check_path(path: str) -> int | None:
 def check_glob_pattern(pattern: str) -> int | None:
     if not pattern:
         return None
-    base = pattern.rsplit("/", 1)[-1]
+    base = re.split(r"[\\/]", pattern)[-1]
     # Allowed exact glob targets pass through.
     if base in ALLOWED_BASENAMES:
         return None
@@ -85,7 +85,7 @@ def check_glob_pattern(pattern: str) -> int | None:
     return None
 
 
-def check_bash_command(cmd: str) -> int | None:
+def check_shell_command(cmd: str, tool_name: str = "Bash") -> int | None:
     if not cmd:
         return None
     for m in BASH_TOKEN_RE.finditer(cmd):
@@ -93,14 +93,16 @@ def check_bash_command(cmd: str) -> int | None:
         if token in ALLOWED_BASENAMES:
             continue
         return deny(
-            f"Blocked: Bash command references env file '{token}'.{REASON_SUFFIX}"
+            f"Blocked: {tool_name} command references env file '{token}'.{REASON_SUFFIX}"
         )
     return None
 
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
+        # Read raw bytes: Claude Code sends UTF-8, but on Windows sys.stdin
+        # defaults to the ANSI code page (e.g. cp932) and can fail to decode.
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except Exception:
         return 0
 
@@ -119,8 +121,8 @@ def main() -> int:
         rc = check_glob_pattern(tool_input.get("pattern") or "")
         if rc is not None:
             return rc
-    elif tool_name == "Bash":
-        rc = check_bash_command(tool_input.get("command") or "")
+    elif tool_name in ("Bash", "PowerShell"):
+        rc = check_shell_command(tool_input.get("command") or "", tool_name)
         if rc is not None:
             return rc
 

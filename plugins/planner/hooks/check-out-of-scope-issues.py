@@ -14,7 +14,9 @@ import sys
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
+        # Read raw bytes: Claude Code sends UTF-8, but on Windows sys.stdin
+        # defaults to the ANSI code page (e.g. cp932) and can fail to decode.
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except Exception:
         return 0
 
@@ -104,7 +106,9 @@ def main() -> int:
         return 0
 
     # Was any Write/Edit in this turn targeting tasks/out-of-scope-issues/ ?
-    touched = any("tasks/out-of-scope-issues/" in p for p in tool_file_paths)
+    touched = any(
+        "tasks/out-of-scope-issues/" in p.replace("\\", "/") for p in tool_file_paths
+    )
     if touched:
         return 0
 

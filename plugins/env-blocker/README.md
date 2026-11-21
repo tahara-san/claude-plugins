@@ -27,9 +27,15 @@ These exact basenames pass through unblocked:
 
 `hooks.json` registers a `PreToolUse` matcher for
 `Read|Edit|Write|MultiEdit|NotebookEdit|Glob|Bash`. When Claude is about to
-call one of those tools, the hook script runs (`block-env-files.sh`, a
+call one of those tools, the hook script runs (`block-env-files.py`, a
 Python stdlib script) and returns a JSON `permissionDecision: "deny"` for
 matches. Pure stdlib — no external dependencies, no `jq`.
+
+**Requires `python3` on PATH** (on Windows too — see the root README). The
+hook is launched as `python3 <script>` so it works the same under Git Bash on
+Windows, WSL, Linux and macOS. If `python3` is missing the hook exits 127,
+which Claude Code treats as a non-blocking error: tool calls proceed and
+**`.env` files are not protected**, so check `python3 --version` after setup.
 
 ## Install
 

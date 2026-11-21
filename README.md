@@ -63,6 +63,18 @@ The planner skills (`plan-doc`, `plan-code`, `plan-issues`) have a
 required dependency isn't loaded — preventing Claude from silently
 substituting other skills.
 
+## Windows
+
+The hooks are Python 3 scripts launched as `python3 "<script>"`, and
+`/codex-chunk` runs under Git Bash. On a Windows host:
+
+- Install Python 3 and make sure `python3` resolves to it in Git Bash
+  (`command -v python3`). The python.org installer ships only `python.exe`,
+  so add a `python3.exe` next to it (e.g. a hard link) and turn off the
+  `python.exe` / `python3.exe` **App execution aliases** in Windows Settings
+  so the Microsoft Store placeholder doesn't win on PATH.
+- Install Codex CLI (`npm install -g @openai/codex`) and run `codex login`.
+
 ## Updating
 
 ```bash

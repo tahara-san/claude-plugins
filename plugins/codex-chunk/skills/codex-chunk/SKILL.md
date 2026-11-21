@@ -395,14 +395,14 @@ file path or code line from the chunk content — not the generic preamble):
 ```bash
 export CHUNK_MARKER='<a distinctive line from the chunk you just sent>'
 
-python3 - <<'PY'
+PYTHONUTF8=1 python3 - <<'PY'
 import json, glob, os
 marker = os.environ["CHUNK_MARKER"]
 files = sorted(glob.glob(os.path.expanduser(
     "~/.codex/sessions/*/*/*/rollout-*.jsonl")), key=os.path.getmtime, reverse=True)[:12]
 for path in files:
     users, hooked, best = [], False, None
-    for line in open(path):
+    for line in open(path, encoding="utf-8", errors="replace"):
         try: d = json.loads(line)
         except ValueError: continue
         pl = d.get("payload") or {}
