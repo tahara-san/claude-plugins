@@ -1,0 +1,4 @@
+# Hook scripts run on macOS/Linux; Windows line endings would break them.
+*.sh  text eol=lf
+*.jq  text eol=lf
+*.txt text eol=lf

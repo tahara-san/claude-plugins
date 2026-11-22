@@ -1,0 +1,40 @@
+[
+  {"name": "no keywords", "expect": "allow", "transcript": [
+    {"type": "user", "message": {"content": "do the thing"}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "Done. All good."}]}}]},
+  {"name": "keyword, nothing logged", "expect": "block", "transcript": [
+    {"type": "user", "message": {"content": "do the thing"}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "Done. I noticed a pre-existing bug in foo.py."}]}}]},
+  {"name": "keyword, issue file written", "expect": "allow", "transcript": [
+    {"type": "user", "message": {"content": "do the thing"}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "Found an out-of-scope problem."},
+      {"type": "tool_use", "name": "Write", "input": {"file_path": "/repo/tasks/out-of-scope-issues/medium/20261122_foo.md", "content": "x"}}]}}]},
+  {"name": "keyword, issue file edited (windows path)", "expect": "allow", "transcript": [
+    {"type": "user", "message": {"content": [{"type": "text", "text": "go"}]}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "Logged the follow-up."},
+      {"type": "tool_use", "name": "Edit", "input": {"file_path": "C:\\repo\\Tasks\\Out-Of-Scope-Issues\\low\\20261122_bar.md"}}]}}]},
+  {"name": "stop_hook_active", "expect": "allow", "stop_hook_active": true, "transcript": [
+    {"type": "user", "message": {"content": "go"}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "There is a code smell here."}]}}]},
+  {"name": "keyword only in previous turn", "expect": "allow", "transcript": [
+    {"type": "user", "message": {"content": "first"}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "Skipped one test, follow-up needed."}]}},
+    {"type": "user", "message": {"content": "second"}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "All done."}]}}]},
+  {"name": "tool_result user entry is not a boundary", "expect": "block", "transcript": [
+    {"type": "user", "message": {"content": "go"}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "Something is out of scope."}, {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}}]}},
+    {"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "Finished."}]}}]},
+  {"name": "assistant content as string", "expect": "block", "transcript": [
+    {"type": "user", "message": {"content": "go"}},
+    {"type": "assistant", "message": {"content": "This was a no-op for now."}}]},
+  {"name": "word boundary on skipped", "expect": "allow", "transcript": [
+    {"type": "user", "message": {"content": "go"}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "The unskippedcount is fine."}]}}]},
+  {"name": "invalid transcript line is skipped", "expect": "block", "transcript": [
+    {"type": "user", "message": {"content": "go"}},
+    "{this is not json",
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "Pre-existing failure in CI."}]}}]},
+  {"name": "missing transcript", "expect": "allow", "transcript": null}
+]

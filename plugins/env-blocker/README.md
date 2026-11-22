@@ -26,16 +26,20 @@ These exact basenames pass through unblocked:
 ## How it works
 
 `hooks.json` registers a `PreToolUse` matcher for
-`Read|Edit|Write|MultiEdit|NotebookEdit|Glob|Bash`. When Claude is about to
-call one of those tools, the hook script runs (`block-env-files.py`, a
-Python stdlib script) and returns a JSON `permissionDecision: "deny"` for
-matches. Pure stdlib — no external dependencies, no `jq`.
+`Read|Edit|Write|MultiEdit|NotebookEdit|Glob|Bash|PowerShell` with two hook
+scripts, one per platform. When Claude is about to call one of those tools,
+the script returns a JSON `permissionDecision: "deny"` for matches. Names are
+matched case-insensitively (`.ENV` is the same file on Windows and macOS).
 
-**Requires `python3` on PATH** (on Windows too — see the root README). The
-hook is launched as `python3 <script>` so it works the same under Git Bash on
-Windows, WSL, Linux and macOS. If `python3` is missing the hook exits 127,
-which Claude Code treats as a non-blocking error: tool calls proceed and
-**`.env` files are not protected**, so check `python3 --version` after setup.
+- **Windows:** `block-env-files.ps1`, run directly by `powershell.exe`
+  (built in). No Python or Git Bash needed.
+- **macOS/Linux:** `block-env-files.sh`, with its logic in
+  `block-env-files.jq`. **Requires `jq`.** If `jq` is missing the hook
+  denies every matched tool call with a message telling you to install it,
+  so `.env` files are never silently unprotected.
+
+The two halves are checked against the same cases in
+`tests/env-blocker.cases.json` (see the root README).
 
 ## Install
 

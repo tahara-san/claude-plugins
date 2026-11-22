@@ -65,15 +65,23 @@ substituting other skills.
 
 ## Windows
 
-The hooks are Python 3 scripts launched as `python3 "<script>"`, and
-`/codex-chunk` runs under Git Bash. On a Windows host:
+Each hook ships as a pair: a PowerShell script for Windows and a bash
+script (with its logic in a `.jq` file) for macOS/Linux. Claude Code has no
+per-OS hook selection, so `hooks.json` registers both everywhere:
 
-- Install Python 3 and make sure `python3` resolves to it in Git Bash
-  (`command -v python3`). The python.org installer ships only `python.exe`,
-  so add a `python3.exe` next to it (e.g. a hard link) and turn off the
-  `python.exe` / `python3.exe` **App execution aliases** in Windows Settings
-  so the Microsoft Store placeholder doesn't win on PATH.
-- Install Codex CLI (`npm install -g @openai/codex`) and run `codex login`.
+- The Windows entry runs `powershell.exe -File <script>.ps1` directly (exec
+  form, no shell). It needs only the built-in Windows PowerShell 5.1: no
+  Python, no Git Bash.
+- The bash entry exits at once on Windows. On macOS/Linux it needs `jq`
+  (`brew install jq` / `apt install jq`; macOS 15+ already has it).
+- On macOS/Linux the PowerShell entry cannot start, which Claude Code treats
+  as a non-blocking hook error.
+
+`/codex-chunk` still runs under Git Bash. Install Codex CLI
+(`npm install -g @openai/codex`) and run `codex login`.
+
+Tests: `tests/run-tests.ps1` (Windows) and `tests/run-tests.sh` (macOS/Linux)
+run the same cases in `tests/*.cases.json` against each half.
 
 ## Updating
 
